@@ -475,13 +475,20 @@ function vLogin(msg) {
     vLogin(error ? "Ошибка: " + error.message : "Готово — откройте письмо и перейдите по ссылке на этом устройстве.");
   });
 }
+let booting = false;
 async function boot() {
+  if (booting) return; booting = true;
+  const slow = setTimeout(() => { if (!ui.loaded) $("#app").innerHTML = `<div class="login"><h1>Загрузка идёт дольше обычного</h1><p class="mu">Проверьте интернет и обновите страницу.</p><button class="btn pri" onclick="location.reload()">Обновить</button></div>`; }, 20000);
+  try { await bootInner(); } finally { booting = false; clearTimeout(slow); }
+}
+async function bootInner() {
   const { data } = await sb.auth.getSession();
   const user = data.session?.user;
   if (!user) return vLogin();
   if (user.email !== OWNER) { $("#app").innerHTML = `<div class="login"><h1>Нет доступа</h1><p>Вы вошли как ${esc(user.email)}.</p><button class="btn" id="lo">Выйти</button></div>`; $("#lo").onclick = A.logout; return; }
   try { await load(); render(); } catch (e) { $("#app").innerHTML = `<div class="login"><h1>Не удалось загрузить данные</h1><p class="mu">${esc(e.message)}</p></div>`; }
 }
-sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !ui.loaded) boot(); });
+// Внутри обработчика нельзя ждать других вызовов supabase — иначе вход «зависает». Поэтому откладываем.
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" && !ui.loaded) setTimeout(boot, 0); });
 setInterval(() => { if (ui.loaded && !$("#modal").innerHTML && document.visibilityState === "visible" && !document.activeElement?.matches("input,textarea")) load().then(render).catch(() => {}); }, 5 * 60e3);
 boot();
