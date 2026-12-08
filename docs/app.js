@@ -235,7 +235,7 @@ function vProject(id) {
    <div><span>Общее время</span><b>${fmtH(a.secs)}</b><span>из Toggl</span></div>
    <div><span>Стоимость</span><b>${money(a.cost)}</b><span>по ставкам этапов</span></div>
    <div><span>Скидка</span><b>${disc}%</b><span>− ${money(a.cost - a.net)}</span></div>
-   <div><span>Выплаты</span><b>${money(a.paid)}</b><span>${a.prepaid ? "в т.ч. оплачено до " + ruDate(a.paidTo || D.paidUntil) : payRows.length + " " + plural(payRows.length, "выплата", "выплаты", "выплат")}</span></div>
+   <div><span>Выплаты</span><b>${money(a.paid)}</b><span>${a.prepaid ? (a.paidTo ? "в т.ч. оплачено ранее" : "в т.ч. оплачено до " + ruDate(D.paidUntil)) : payRows.length + " " + plural(payRows.length, "выплата", "выплаты", "выплат")}</span></div>
    <div class="hi"><span>К выплате</span><b>${money(a.due)}</b><span>стоимость − скидка − выплаты</span></div>
   </div>
   <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><div><h2>Этапы</h2><span class="mu sm">Этап = описание записи в Toggl. Новые описания появляются здесь сами.</span></div>
@@ -244,7 +244,7 @@ function vProject(id) {
   </section>
   <div class="row" style="align-items:flex-start;gap:20px">
    <section class="card pays" style="flex:1 1 420px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2>Выплаты</h2><button class="btn sm" data-act="pay" data-id="${p.id}" ${a.due > 0 ? "" : "disabled"}>+ Выплата</button></div>
-    ${a.prepaid ? `<div class="pr"><span>до ${ruDate(a.paidTo || D.paidUntil)}</span><span class="mu">Оплачено ранее — до начала учёта в CRM</span><b class="num">${money(a.prepaid)}</b><span></span></div>` : ""}
+    ${a.prepaid ? `<div class="pr"><span>${a.paidTo ? "ранее" : "до " + ruDate(D.paidUntil)}</span><span class="mu">Оплачено ранее — до начала учёта в CRM</span><b class="num">${money(a.prepaid)}</b><span></span></div>` : ""}
     ${payRows.map(({ pay, amt }) => `<div class="pr"><span>${ruDate(pay.paid_on)}</span><span>${esc(pay.note || "—")}${Number(pay.amount) !== amt ? ` <span class="mu sm">(из ${money(pay.amount)})</span>` : ""}</span><b class="num">${money(amt)}</b><button class="btn link danger" data-act="delPay" data-id="${pay.id}" aria-label="Удалить выплату">✕</button></div>`).join("") || (a.prepaid ? "" : '<p class="mu" style="margin:0">Выплат ещё не было.</p>')}
     ${payRows.length || a.prepaid ? `<div class="pr"><span class="mu">Итого</span><span></span><b class="num">${money(a.paid)}</b><span></span></div>` : ""}
    </section>
