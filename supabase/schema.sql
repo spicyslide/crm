@@ -160,6 +160,11 @@ begin
   end loop;
 end $$;
 grant select on public.stage_days, public.stage_totals to authenticated;
+-- серверная функция синхронизации работает с правами service_role
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
 grant execute on function public.record_payment(date, numeric, text, jsonb) to authenticated;
 
 -- Секрет для запуска синхронизации по расписанию (генерируется здесь, нигде не вводится руками)
