@@ -311,7 +311,7 @@ function dlgNewProject(cid) {
     const p = await fn({ action: "createProject", name, client_id: Number(client) || null, default_rate: num(fd.get("rate")) || D.defaultRate });
     await load(); location.hash = "#/p/" + p.id; render(); toast("Проект создан и добавлен в Toggl");
   });
-  f.client.addEventListener("change", () => { $("#ncl").hidden = f.client.value !== "new"; });
+  f.elements.client.addEventListener("change", () => { $("#ncl").hidden = f.elements.client.value !== "new"; });
 }
 function dlgRename(title, value, note, onOk) {
   modal(`<h3>${esc(title)}</h3><label class="fl">Название<input class="f" name="name" value="${esc(value)}"></label>${note ? `<p class="mu sm" style="margin:0">${note}</p>` : ""}${acts("Сохранить")}`,
@@ -363,9 +363,9 @@ function dlgPay(onlyProject) {
   const inputs = () => [...f.querySelectorAll("input[data-st]")];
   const upd = () => {
     const vals = inputs().map((i) => num(i.value)), any = vals.some((v) => v > 0), sum = vals.reduce((a, b) => a + b, 0);
-    if (any) f.total.value = nf.format(sum);
+    if (any) f.elements.total.value = nf.format(sum);
     $("#phint").textContent = any ? "Сумма собрана из этапов ниже." : "Не указали суммы по этапам — деньги зачтутся по неоплаченным этапам, начиная с самых старых.";
-    $("#pleft").textContent = money(Math.max(0, allDue - num(f.total.value)));
+    $("#pleft").textContent = money(Math.max(0, allDue - num(f.elements.total.value)));
   };
   f.addEventListener("input", (e) => { if (e.target.name === "total") { inputs().forEach((i) => (i.value = "")); } upd(); });
   f.addEventListener("click", (e) => {
