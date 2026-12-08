@@ -7,7 +7,8 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return isFinite(n) ? n : 0; };
 const nf = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
 const money = (n) => nf.format(Math.round(n || 0)) + " ₽";
-const fmtH = (s) => { s = Math.ceil((s || 0) / 60) * 60; // неполная минута считается целой return Math.floor(s / 3600) + ":" + String(Math.floor((s % 3600) / 60)).padStart(2, "0"); };
+// неполная минута считается целой
+const fmtH = (s) => { s = Math.ceil((s || 0) / 60) * 60; return Math.floor(s / 3600) + ":" + String(Math.floor((s % 3600) / 60)).padStart(2, "0"); };
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const parseDay = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
