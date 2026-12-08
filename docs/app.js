@@ -52,6 +52,7 @@ async function load() {
   const set = Object.fromEntries(settings.map((s) => [s.key, s.value]));
   D.state = set.sync_state || {};
   D.defaultRate = Number(set.default_rate) || 1800;
+  D.paidUntil = set.paid_until || null;
   index();
   ui.loaded = true;
 }
@@ -68,14 +69,15 @@ function index() {
 }
 const rateOf = (sid) => Number(I.T[sid]?.rate ?? D.defaultRate);
 const dayMoney = (d) => (Number(d.secs) / 3600) * rateOf(d.stage_id);
-const stageDue = (sid) => { const t = I.T[sid]; return t ? Number(t.cost_net) - Number(t.paid) : 0; };
+const stageDue = (sid) => { const t = I.T[sid]; return t ? Number(t.cost_net) - Number(t.paid) - Number(t.prepaid || 0) : 0; };
 
 function proj(pid) {
-  const o = { secs: 0, cost: 0, net: 0, paid: 0, due: 0, days: new Set(), last: null, n: 0 };
+  const o = { secs: 0, cost: 0, net: 0, paid: 0, prepaid: 0, due: 0, days: new Set(), last: null, n: 0 };
   for (const s of I.pStages[pid] || []) {
     const t = I.T[s.id]; if (!t) continue;
-    o.secs += Number(t.secs); o.cost += Number(t.cost); o.net += Number(t.cost_net); o.paid += Number(t.paid);
-    o.due += Math.max(0, Number(t.cost_net) - Number(t.paid)); o.n++;
+    o.secs += Number(t.secs); o.cost += Number(t.cost); o.net += Number(t.cost_net);
+    o.paid += Number(t.paid) + Number(t.prepaid || 0); o.prepaid += Number(t.prepaid || 0);
+    o.due += Math.max(0, stageDue(s.id)); o.n++;
     if (t.last_at && (!o.last || t.last_at > o.last)) o.last = t.last_at;
   }
   for (const d of I.pDays[pid] || []) o.days.add(d.day);
@@ -125,7 +127,7 @@ function side(route) {
   const status = !last ? `<span class="dot wait"></span><b class="sm">Синхронизации ещё не было</b>` :
     last.ok ? `<span class="dot"></span><b class="sm">Toggl синхронизирован</b>` : `<span class="dot bad"></span><b class="sm">Ошибка синхронизации</b>`;
   return `<nav class="side">
-  <a class="brand" href="#/"><i></i>Студия · CRM</a>
+  <a class="brand" href="#/"><i></i>My CRM</a>
   <div class="search"><input type="search" id="q" placeholder="Заказчик, проект, этап" aria-label="Поиск"><div class="sres" id="qres" hidden></div></div>
   <div class="navl"><a href="#/" class="${route.name === "home" ? "cur" : ""}">Сводка</a><a href="#/settings" class="${route.name === "settings" ? "cur" : ""}">Настройки и Toggl</a></div>
   <div class="navl"><div class="cap">ПОСЛЕДНИЕ ЭТАПЫ В РАБОТЕ</div>
@@ -232,7 +234,7 @@ function vProject(id) {
    <div><span>Общее время</span><b>${fmtH(a.secs)}</b><span>из Toggl</span></div>
    <div><span>Стоимость</span><b>${money(a.cost)}</b><span>по ставкам этапов</span></div>
    <div><span>Скидка</span><b>${disc}%</b><span>− ${money(a.cost - a.net)}</span></div>
-   <div><span>Выплаты</span><b>${money(a.paid)}</b><span>${payRows.length} ${plural(payRows.length, "выплата", "выплаты", "выплат")}</span></div>
+   <div><span>Выплаты</span><b>${money(a.paid)}</b><span>${a.prepaid ? "в т.ч. оплачено до " + ruDate(D.paidUntil) : payRows.length + " " + plural(payRows.length, "выплата", "выплаты", "выплат")}</span></div>
    <div class="hi"><span>К выплате</span><b>${money(a.due)}</b><span>стоимость − скидка − выплаты</span></div>
   </div>
   <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><div><h2>Этапы</h2><span class="mu sm">Этап = описание записи в Toggl. Новые описания появляются здесь сами.</span></div>
@@ -241,8 +243,9 @@ function vProject(id) {
   </section>
   <div class="row" style="align-items:flex-start;gap:20px">
    <section class="card pays" style="flex:1 1 420px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2>Выплаты</h2><button class="btn sm" data-act="pay" data-id="${p.id}" ${a.due > 0 ? "" : "disabled"}>+ Выплата</button></div>
-    ${payRows.map(({ pay, amt }) => `<div class="pr"><span>${ruDate(pay.paid_on)}</span><span>${esc(pay.note || "—")}${Number(pay.amount) !== amt ? ` <span class="mu sm">(из ${money(pay.amount)})</span>` : ""}</span><b class="num">${money(amt)}</b><button class="btn link danger" data-act="delPay" data-id="${pay.id}" aria-label="Удалить выплату">✕</button></div>`).join("") || '<p class="mu" style="margin:0">Выплат ещё не было.</p>'}
-    ${payRows.length ? `<div class="pr"><span class="mu">Итого</span><span></span><b class="num">${money(a.paid)}</b><span></span></div>` : ""}
+    ${a.prepaid ? `<div class="pr"><span>до ${ruDate(D.paidUntil)}</span><span class="mu">Оплачено ранее — до начала учёта в CRM</span><b class="num">${money(a.prepaid)}</b><span></span></div>` : ""}
+    ${payRows.map(({ pay, amt }) => `<div class="pr"><span>${ruDate(pay.paid_on)}</span><span>${esc(pay.note || "—")}${Number(pay.amount) !== amt ? ` <span class="mu sm">(из ${money(pay.amount)})</span>` : ""}</span><b class="num">${money(amt)}</b><button class="btn link danger" data-act="delPay" data-id="${pay.id}" aria-label="Удалить выплату">✕</button></div>`).join("") || (a.prepaid ? "" : '<p class="mu" style="margin:0">Выплат ещё не было.</p>')}
+    ${payRows.length || a.prepaid ? `<div class="pr"><span class="mu">Итого</span><span></span><b class="num">${money(a.paid)}</b><span></span></div>` : ""}
    </section>
    <section class="card calc" style="flex:1 1 320px"><h2>Расчёт</h2>
     <div><span>Стоимость по этапам</span><span class="num">${money(a.cost)}</span></div>
@@ -416,7 +419,7 @@ function render() {
   const focus = document.activeElement?.id, keep = {};
   document.querySelectorAll("textarea[id^=cm-]").forEach((t) => (keep[t.id] = t.value));
   const body = r.name === "client" ? vClient(r.id) : r.name === "project" ? vProject(r.id) : r.name === "settings" ? vSettings() : vHome(r);
-  $("#app").innerHTML = `<div class="mbar"><a class="brand" href="#/"><i></i>Студия · CRM</a><button class="btn icon" data-act="menu" aria-label="Меню">≡</button></div><div class="shell">${side(r)}<main>${body}</main></div>`;
+  $("#app").innerHTML = `<div class="mbar"><a class="brand" href="#/"><i></i>My CRM</a><button class="btn icon" data-act="menu" aria-label="Меню">≡</button></div><div class="shell">${side(r)}<main>${body}</main></div>`;
   for (const [k, v] of Object.entries(keep)) { const t = document.getElementById(k); if (t) t.value = v; }
   if (focus && focus.startsWith("cm-")) document.getElementById(focus)?.focus();
 }
@@ -461,7 +464,7 @@ window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); }
 
 // ---------- вход ----------
 function vLogin(msg) {
-  $("#app").innerHTML = `<div class="login"><a class="brand" href="#/"><i></i>Студия · CRM</a><h1>Вход</h1>
+  $("#app").innerHTML = `<div class="login"><a class="brand" href="#/"><i></i>My CRM</a><h1>Вход</h1>
    <form id="lf" class="card" style="display:flex;flex-direction:column;gap:12px"><label class="fl">Почта<input class="f" type="email" name="email" value="${esc(OWNER)}" autocomplete="email"></label>
    <button class="btn pri" type="submit">Прислать ссылку для входа</button>${msg ? `<p class="mu" style="margin:0">${esc(msg)}</p>` : ""}</form></div>`;
   $("#lf").addEventListener("submit", async (e) => {

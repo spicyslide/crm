@@ -105,7 +105,10 @@ select s.id as stage_id, s.project_id, s.name, s.rate as own_rate,
        max(d.last_at) as last_at,
        round(coalesce(sum(d.secs), 0) / 3600.0 * coalesce(s.rate, p.default_rate)) as cost,
        round(coalesce(sum(d.secs), 0) / 3600.0 * coalesce(s.rate, p.default_rate) * (1 - p.discount_pct / 100.0)) as cost_net,
-       coalesce((select sum(a.amount) from public.payment_allocations a where a.stage_id = s.id), 0) as paid
+       coalesce((select sum(a.amount) from public.payment_allocations a where a.stage_id = s.id), 0) as paid,
+       -- всё, что заработано до даты paid_until включительно, считается оплаченным ранее
+       round(coalesce(sum(d.secs) filter (where d.day <= (select (value #>> '{}')::date from public.settings where key = 'paid_until')), 0)
+             / 3600.0 * coalesce(s.rate, p.default_rate) * (1 - p.discount_pct / 100.0)) as prepaid
 from public.stages s
 join public.projects p on p.id = s.project_id
 left join public.stage_days d on d.stage_id = s.id
@@ -124,8 +127,8 @@ begin
     select pid, (x->>'stage_id')::bigint, (x->>'amount')::numeric
     from jsonb_array_elements(p_alloc) x where (x->>'amount')::numeric > 0;
   else
-    for r in select stage_id, cost_net - paid as due from public.stage_totals
-             where cost_net - paid > 0 order by first_day nulls last, stage_id loop
+    for r in select stage_id, cost_net - paid - prepaid as due from public.stage_totals
+             where cost_net - paid - prepaid > 0 order by first_day nulls last, stage_id loop
       exit when left_amt <= 0;
       take := least(left_amt, r.due);
       insert into public.payment_allocations(payment_id, stage_id, amount) values (pid, r.stage_id, take);
@@ -172,3 +175,4 @@ insert into public.settings(key, value)
 values ('cron_secret', to_jsonb(encode(gen_random_bytes(24), 'hex')))
 on conflict (key) do nothing;
 insert into public.settings(key, value) values ('default_rate', '1800'::jsonb) on conflict (key) do nothing;
+insert into public.settings(key, value) values ('paid_until', '"2026-12-07"'::jsonb) on conflict (key) do nothing;
