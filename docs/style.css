@@ -14,7 +14,7 @@ h2{margin:0;font-size:18px}
 nav.side{flex:1 1 250px;max-width:280px;background:#fff;border-right:1px solid var(--ln);padding:20px 14px;display:flex;flex-direction:column;gap:18px}
 main{flex:999 1 560px;padding:32px clamp(16px,3vw,40px);display:flex;flex-direction:column;gap:24px;max-width:1240px}
 .brand{display:flex;align-items:center;gap:10px;padding:0 6px;font-weight:700;font-size:16px;color:var(--ink)}
-.brand i{width:28px;height:28px;border-radius:8px;background:var(--ink)}
+.brand img{width:28px;height:28px;display:block}
 .navl{display:flex;flex-direction:column;gap:2px}
 .navl a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:4px 10px;border-radius:8px;color:var(--ink)}
 .navl a:hover{background:#f6f6f3}.navl a.cur{background:var(--soft);font-weight:600}
