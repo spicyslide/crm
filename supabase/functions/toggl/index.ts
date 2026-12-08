@@ -11,7 +11,12 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+function secretKey(): string {
+  const s = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (s) { try { const o = JSON.parse(s); const k = o.default || Object.values(o)[0]; if (k) return String(k); } catch { /* */ } }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+}
+const db = createClient(Deno.env.get("SUPABASE_URL")!, secretKey(), {
   auth: { persistSession: false },
 });
 
