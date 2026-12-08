@@ -52,7 +52,8 @@ async function toggl(path: string, init: RequestInit = {}) {
 const quotaLow = (min = 6) => quota !== null && quota < min;
 
 async function getSetting<T>(key: string, def: T): Promise<T> {
-  const { data } = await db.from("settings").select("value").eq("key", key).maybeSingle();
+  const { data, error } = await db.from("settings").select("value").eq("key", key).maybeSingle();
+  if (error) throw new Error("База: " + error.message);
   return (data?.value ?? def) as T;
 }
 async function setSetting(key: string, value: unknown) {
@@ -298,7 +299,11 @@ Deno.serve(async (req) => {
   // кто вызывает: расписание (секрет из таблицы settings) или владелец CRM
   const cronSecret = req.headers.get("x-cron-secret");
   let allowed = false;
-  if (cronSecret) allowed = cronSecret === (await getSetting<string>("cron_secret", ""));
+  try {
+    if (cronSecret) allowed = cronSecret === (await getSetting<string>("cron_secret", ""));
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, 500);
+  }
   if (!allowed) {
     const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
     const { data } = await db.auth.getUser(jwt);
