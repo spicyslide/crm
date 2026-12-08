@@ -91,8 +91,9 @@ create table if not exists public.sync_log (
 create or replace view public.stage_days with (security_invoker = on) as
 select e.stage_id, e.project_id,
        (e.start_at at time zone 'Asia/Tbilisi')::date as day,
-       sum(case when e.duration >= 0 then e.duration
-                else greatest(0, extract(epoch from now() - e.start_at))::int end)::bigint as secs,
+       -- каждая запись округляется вверх до целой минуты: начатая минута считается полностью
+       sum(ceil((case when e.duration >= 0 then e.duration
+                     else greatest(0, extract(epoch from now() - e.start_at)) end) / 60.0) * 60)::bigint as secs,
        max(e.start_at) as last_at
 from public.entries e
 where e.stage_id is not null
