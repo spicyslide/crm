@@ -129,7 +129,7 @@ function side(route) {
   const status = !last ? `<span class="dot wait"></span><b class="sm">Синхронизации ещё не было</b>` :
     last.ok ? `<span class="dot"></span><b class="sm">Toggl синхронизирован</b>` : `<span class="dot bad"></span><b class="sm">Ошибка синхронизации</b>`;
   return `<nav class="side">
-  <div class="brandrow"><a class="brand" href="#/"><img src="logo-mark.svg" alt="" width="28" height="28">Sapa</a><a class="toggl" href="https://track.toggl.com/timer" target="_blank" rel="noopener" title="Открыть Toggl Track">Toggl ↗</a></div>
+  <div class="brandrow"><a class="brand" href="#/"><img src="logo-mark.svg" alt="" width="28" height="28">Sapa</a><span class="ext"><a class="toggl" href="https://track.toggl.com/timer" target="_blank" rel="noopener" title="Открыть Toggl Track">Toggl ↗</a><a class="toggl" href="https://drive.google.com/drive/u/1/my-drive" target="_blank" rel="noopener" title="Открыть Google Диск">Drive ↗</a></span></div>
   <div class="search"><input type="search" id="q" placeholder="Заказчик, проект, этап" aria-label="Поиск"><div class="sres" id="qres" hidden></div></div>
   <div class="navl"><a href="#/" class="${route.name === "home" ? "cur" : ""}">Сводка</a><a href="#/settings" class="${route.name === "settings" ? "cur" : ""}">Настройки и Toggl</a></div>
   <div class="navl"><div class="cap">ПОСЛЕДНИЕ ЭТАПЫ В РАБОТЕ</div>
