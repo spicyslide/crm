@@ -36,6 +36,8 @@ create table if not exists public.stages (
   created_at timestamptz not null default now(),
   unique (project_id, name)
 );
+-- своя дата «оплачено по» для этапа (если отличается от общей)
+alter table public.stages add column if not exists paid_until date;
 
 create table if not exists public.entries (
   toggl_id bigint primary key,
@@ -107,7 +109,7 @@ select s.id as stage_id, s.project_id, s.name, s.rate as own_rate,
        round(coalesce(sum(d.secs), 0) / 3600.0 * coalesce(s.rate, p.default_rate) * (1 - p.discount_pct / 100.0)) as cost_net,
        coalesce((select sum(a.amount) from public.payment_allocations a where a.stage_id = s.id), 0) as paid,
        -- всё, что заработано до даты paid_until включительно, считается оплаченным ранее
-       round(coalesce(sum(d.secs) filter (where d.day <= (select (value #>> '{}')::date from public.settings where key = 'paid_until')), 0)
+       round(coalesce(sum(d.secs) filter (where d.day <= coalesce(s.paid_until, (select (value #>> '{}')::date from public.settings where key = 'paid_until'))), 0)
              / 3600.0 * coalesce(s.rate, p.default_rate) * (1 - p.discount_pct / 100.0)) as prepaid
 from public.stages s
 join public.projects p on p.id = s.project_id

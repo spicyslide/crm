@@ -7,7 +7,7 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return isFinite(n) ? n : 0; };
 const nf = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
 const money = (n) => nf.format(Math.round(n || 0)) + " ₽";
-const fmtH = (s) => { s = Math.round(s || 0); return Math.floor(s / 3600) + ":" + String(Math.floor((s % 3600) / 60)).padStart(2, "0"); };
+const fmtH = (s) => { s = Math.ceil((s || 0) / 60) * 60; // неполная минута считается целой return Math.floor(s / 3600) + ":" + String(Math.floor((s % 3600) / 60)).padStart(2, "0"); };
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 const parseDay = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -77,6 +77,7 @@ function proj(pid) {
     const t = I.T[s.id]; if (!t) continue;
     o.secs += Number(t.secs); o.cost += Number(t.cost); o.net += Number(t.cost_net);
     o.paid += Number(t.paid) + Number(t.prepaid || 0); o.prepaid += Number(t.prepaid || 0);
+    if (s.paid_until && (!o.paidTo || s.paid_until < o.paidTo)) o.paidTo = s.paid_until;
     o.due += Math.max(0, stageDue(s.id)); o.n++;
     if (t.last_at && (!o.last || t.last_at > o.last)) o.last = t.last_at;
   }
@@ -234,7 +235,7 @@ function vProject(id) {
    <div><span>Общее время</span><b>${fmtH(a.secs)}</b><span>из Toggl</span></div>
    <div><span>Стоимость</span><b>${money(a.cost)}</b><span>по ставкам этапов</span></div>
    <div><span>Скидка</span><b>${disc}%</b><span>− ${money(a.cost - a.net)}</span></div>
-   <div><span>Выплаты</span><b>${money(a.paid)}</b><span>${a.prepaid ? "в т.ч. оплачено до " + ruDate(D.paidUntil) : payRows.length + " " + plural(payRows.length, "выплата", "выплаты", "выплат")}</span></div>
+   <div><span>Выплаты</span><b>${money(a.paid)}</b><span>${a.prepaid ? "в т.ч. оплачено до " + ruDate(a.paidTo || D.paidUntil) : payRows.length + " " + plural(payRows.length, "выплата", "выплаты", "выплат")}</span></div>
    <div class="hi"><span>К выплате</span><b>${money(a.due)}</b><span>стоимость − скидка − выплаты</span></div>
   </div>
   <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><div><h2>Этапы</h2><span class="mu sm">Этап = описание записи в Toggl. Новые описания появляются здесь сами.</span></div>
@@ -243,7 +244,7 @@ function vProject(id) {
   </section>
   <div class="row" style="align-items:flex-start;gap:20px">
    <section class="card pays" style="flex:1 1 420px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2>Выплаты</h2><button class="btn sm" data-act="pay" data-id="${p.id}" ${a.due > 0 ? "" : "disabled"}>+ Выплата</button></div>
-    ${a.prepaid ? `<div class="pr"><span>до ${ruDate(D.paidUntil)}</span><span class="mu">Оплачено ранее — до начала учёта в CRM</span><b class="num">${money(a.prepaid)}</b><span></span></div>` : ""}
+    ${a.prepaid ? `<div class="pr"><span>до ${ruDate(a.paidTo || D.paidUntil)}</span><span class="mu">Оплачено ранее — до начала учёта в CRM</span><b class="num">${money(a.prepaid)}</b><span></span></div>` : ""}
     ${payRows.map(({ pay, amt }) => `<div class="pr"><span>${ruDate(pay.paid_on)}</span><span>${esc(pay.note || "—")}${Number(pay.amount) !== amt ? ` <span class="mu sm">(из ${money(pay.amount)})</span>` : ""}</span><b class="num">${money(amt)}</b><button class="btn link danger" data-act="delPay" data-id="${pay.id}" aria-label="Удалить выплату">✕</button></div>`).join("") || (a.prepaid ? "" : '<p class="mu" style="margin:0">Выплат ещё не было.</p>')}
     ${payRows.length || a.prepaid ? `<div class="pr"><span class="mu">Итого</span><span></span><b class="num">${money(a.paid)}</b><span></span></div>` : ""}
    </section>
