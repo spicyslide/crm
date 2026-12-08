@@ -129,7 +129,7 @@ function side(route) {
   const status = !last ? `<span class="dot wait"></span><b class="sm">Синхронизации ещё не было</b>` :
     last.ok ? `<span class="dot"></span><b class="sm">Toggl синхронизирован</b>` : `<span class="dot bad"></span><b class="sm">Ошибка синхронизации</b>`;
   return `<nav class="side">
-  <a class="brand" href="#/"><img src="logo-mark.svg" alt="" width="28" height="28">My CRM</a>
+  <div class="brandrow"><a class="brand" href="#/"><img src="logo-mark.svg" alt="" width="28" height="28">Sapa</a><a class="toggl" href="https://track.toggl.com/timer" target="_blank" rel="noopener" title="Открыть Toggl Track">Toggl ↗</a></div>
   <div class="search"><input type="search" id="q" placeholder="Заказчик, проект, этап" aria-label="Поиск"><div class="sres" id="qres" hidden></div></div>
   <div class="navl"><a href="#/" class="${route.name === "home" ? "cur" : ""}">Сводка</a><a href="#/settings" class="${route.name === "settings" ? "cur" : ""}">Настройки и Toggl</a></div>
   <div class="navl"><div class="cap">ПОСЛЕДНИЕ ЭТАПЫ В РАБОТЕ</div>
@@ -421,7 +421,7 @@ function render() {
   const focus = document.activeElement?.id, keep = {};
   document.querySelectorAll("textarea[id^=cm-]").forEach((t) => (keep[t.id] = t.value));
   const body = r.name === "client" ? vClient(r.id) : r.name === "project" ? vProject(r.id) : r.name === "settings" ? vSettings() : vHome(r);
-  $("#app").innerHTML = `<div class="mbar"><a class="brand" href="#/"><img src="logo-mark.svg" alt="" width="28" height="28">My CRM</a><button class="btn icon" data-act="menu" aria-label="Меню">≡</button></div><div class="shell">${side(r)}<main>${body}</main></div>`;
+  $("#app").innerHTML = `<div class="mbar"><a class="brand" href="#/"><img src="logo-mark.svg" alt="" width="28" height="28">Sapa</a><button class="btn icon" data-act="menu" aria-label="Меню">≡</button></div><div class="shell">${side(r)}<main>${body}</main></div>`;
   for (const [k, v] of Object.entries(keep)) { const t = document.getElementById(k); if (t) t.value = v; }
   if (focus && focus.startsWith("cm-")) document.getElementById(focus)?.focus();
 }
@@ -466,7 +466,7 @@ window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); }
 
 // ---------- вход ----------
 function vLogin(msg) {
-  $("#app").innerHTML = `<div class="login"><a class="brand" href="#/"><img src="logo-mark.svg" alt="" width="28" height="28">My CRM</a><h1>Вход</h1>
+  $("#app").innerHTML = `<div class="login"><a class="brand" href="#/"><img src="logo-mark.svg" alt="" width="28" height="28">Sapa</a><h1>Вход</h1>
    <form id="lf" class="card" style="display:flex;flex-direction:column;gap:12px"><label class="fl">Почта<input class="f" type="email" name="email" value="${esc(OWNER)}" autocomplete="email"></label>
    <button class="btn pri" type="submit">Прислать ссылку для входа</button>${msg ? `<p class="mu" style="margin:0">${esc(msg)}</p>` : ""}</form></div>`;
   $("#lf").addEventListener("submit", async (e) => {
