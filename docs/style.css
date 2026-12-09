@@ -120,3 +120,14 @@ label.fl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--m
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .kpi .kbtns{margin-top:auto}.kpi .kbtns .btn{margin-top:0;flex:1 1 auto}
+/* загрузочный экран */
+.sk .skb{display:block;height:14px;width:100%;border-radius:6px;background:linear-gradient(90deg,#e9e9e6 0%,#f6f6f4 40%,#e9e9e6 80%) 0 0/300% 100%;animation:skw 1.4s ease-in-out infinite}
+.sk .days .bar i.skb{background:linear-gradient(90deg,#e9e9e6 0%,#f6f6f4 40%,#e9e9e6 80%) 0 0/300% 100%;border-radius:6px 6px 0 0}
+.sk .kpi.hi .skb{background-image:linear-gradient(90deg,#dfdfdb 0%,#efefec 40%,#dfdfdb 80%)}
+.sk .skb.t2{height:30px}
+.sk .navl{gap:10px;padding:0 6px}
+.sk .kpi{gap:12px}
+.sk .skrows{display:flex;flex-direction:column;gap:16px}
+.sk>*{animation:skin .3s ease both}
+@keyframes skw{0%{background-position:100% 0}100%{background-position:0 0}}
+@keyframes skin{from{opacity:0}to{opacity:1}}
