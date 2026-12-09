@@ -119,3 +119,4 @@ label.fl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--m
   .prow .v{min-width:80px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.kpi .kbtns{margin-top:auto}.kpi .kbtns .btn{margin-top:0;flex:1 1 auto}

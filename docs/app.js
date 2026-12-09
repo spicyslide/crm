@@ -54,6 +54,8 @@ async function load() {
   D.state = set.sync_state || {};
   D.defaultRate = Number(set.default_rate) || 1800;
   D.paidUntil = set.paid_until || null;
+  D.mailTo = set.mail_to ?? "elena.spasibko@tooltech.ru";
+  D.mailCc = set.mail_cc ?? "mi@tooltech.ru";
   index();
   ui.loaded = true;
 }
@@ -173,7 +175,7 @@ function vHome(route) {
   <div class="kpis">
    <div class="kpi"><span>Отработано за неделю</span><b>${fmtH(wS)}</b><div class="sub"><span class="mu">За ${MON1[mid.getMonth()]}</span><b>${fmtH(mS)}</b></div></div>
    <div class="kpi"><span>Заработано за неделю</span><b>${money(wM)}</b><div class="sub"><span class="mu">За ${MON1[mid.getMonth()]}</span><b>${money(mM)}</b></div></div>
-   <div class="kpi hi"><span>К выплате</span><b>${money(due)}</b><button class="btn dark" data-act="pay" ${due > 0 ? "" : "disabled"}>Оплачено…</button></div>
+   <div class="kpi hi"><span>К выплате</span><b>${money(due)}</b><div class="row kbtns"><button class="btn dark" data-act="pay" ${due > 0 ? "" : "disabled"}>Оплачено…</button><button class="btn" data-act="mail" ${due > 0 ? "" : "disabled"}>Письмо на оплату</button></div></div>
   </div>
   <section class="card"><h2 style="margin-bottom:12px">По дням</h2><div class="days">
    ${wdays.map((d, i) => { const v = perDay[d] || { s: 0, m: 0 }; return `<div class="${d === td ? "today" : ""}" style="display:flex;flex-direction:column;gap:4px"><div class="bar"><i style="height:${Math.max(1, (v.s / mx) * 100)}%"></i></div><b class="sm">${WD[i]} ${parseDay(d).getDate()}</b><span class="sm">${fmtH(v.s)}</span><span class="sm mu num" style="text-align:left">${v.s ? money(v.m) : "—"}</span></div>`; }).join("")}
@@ -282,6 +284,12 @@ function vSettings() {
    <h2>Ставка по умолчанию</h2><p class="mu" style="margin:0">Её получают новые проекты из Toggl. Новый этап получает ставку своего проекта.</p>
    <div class="row"><input class="f" id="defrate" inputmode="decimal" value="${nf.format(D.defaultRate)}" style="width:160px" aria-label="Ставка по умолчанию"><span>₽/ч</span><button class="btn" data-act="saveRate">Сохранить</button></div>
   </section>
+  <section class="card" style="display:flex;flex-direction:column;gap:12px;max-width:560px">
+   <h2>Письмо на оплату</h2><p class="mu" style="margin:0">Адреса для кнопки «Письмо на оплату» на сводке. Несколько адресов — через запятую.</p>
+   <label class="fl">Кому<input class="f" id="mailto" type="text" value="${esc(D.mailTo)}"></label>
+   <label class="fl">Копия<input class="f" id="mailcc" type="text" value="${esc(D.mailCc)}"></label>
+   <div class="row"><button class="btn" data-act="saveMail">Сохранить</button></div>
+  </section>
   <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2>Журнал синхронизации</h2><button class="btn sm" data-act="sync">Синхронизировать сейчас</button></div>
    <div class="tw"><table class="log"><tbody>${D.log.map((l) => `<tr><td style="white-space:nowrap" class="mu">${ruDay(ymd(new Date(l.at)))}, ${pad(new Date(l.at).getHours())}:${pad(new Date(l.at).getMinutes())}</td><td><span class="dot ${l.ok ? "" : "bad"}"></span> ${esc(l.message)}</td><td class="mu sm">${esc(summary(l.details))}</td></tr>`).join("") || '<tr><td class="mu">Пока пусто</td></tr>'}</tbody></table></div>
   </section>`;
@@ -336,13 +344,7 @@ function dlgEditProject(p) {
 }
 
 function dlgPay(onlyProject) {
-  const groups = [];
-  for (const p of D.projects) {
-    if (onlyProject && p.id !== onlyProject) continue;
-    const st = (I.pStages[p.id] || []).map((s) => ({ s, t: I.T[s.id], due: stageDue(s.id) })).filter((x) => x.due > 0.5).sort((a, b) => (a.t.first_day || "").localeCompare(b.t.first_day || ""));
-    if (st.length) groups.push({ p, st, due: st.reduce((a, x) => a + x.due, 0), first: st[0].t.first_day || "" });
-  }
-  groups.sort((a, b) => a.first.localeCompare(b.first));
+  const groups = dueGroups(onlyProject);
   const allDue = groups.reduce((a, g) => a + g.due, 0);
   const f = modal(`<div class="row" style="justify-content:space-between"><h3>Отметить оплату</h3><button type="button" class="btn link" data-close aria-label="Закрыть" style="font-size:20px">×</button></div>
    <div style="display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:12px">
@@ -381,6 +383,54 @@ function dlgPay(onlyProject) {
   upd();
 }
 
+// Неоплаченное по проектам и этапам (как в «Оплачено…»), сначала самые старые
+function dueGroups(onlyProject) {
+  const groups = [];
+  for (const p of D.projects) {
+    if (onlyProject && p.id !== onlyProject) continue;
+    const st = (I.pStages[p.id] || []).map((s) => ({ s, t: I.T[s.id], due: stageDue(s.id) })).filter((x) => x.due > 0.5).sort((a, b) => (a.t.first_day || "").localeCompare(b.t.first_day || ""));
+    if (st.length) groups.push({ p, st, due: st.reduce((a, x) => a + x.due, 0), first: st[0].t.first_day || "" });
+  }
+  return groups.sort((a, b) => a.first.localeCompare(b.first));
+}
+
+// Письмо на оплату: месяц — отработанный (в первые 5 дней месяца — прошлый)
+function mailText() {
+  const groups = dueGroups();
+  const total = groups.reduce((a, g) => a + Math.round(g.due), 0);
+  const lines = ["Добрый день!", "", "Прошу согласовать выплату.", "", "К ближайшей выплате:", ""];
+  for (const g of groups) {
+    const head = g.p.client_id ? `${clientName(g.p)} (${g.p.name})` : g.p.name;
+    lines.push(`${head} — ${money(g.due)}:`);
+    g.st.forEach((x, i) => lines.push("    " + x.s.name + (i === g.st.length - 1 ? "." : ";")));
+    lines.push("");
+  }
+  lines.push(`Итого: ${money(total)}`);
+  return lines.join("\n");
+}
+function mailSubject() {
+  const d = new Date(); if (d.getDate() <= 5) d.setMonth(d.getMonth() - 1, 1);
+  const m = MON1[d.getMonth()];
+  return `ЗП ${m[0].toUpperCase() + m.slice(1)} '${String(d.getFullYear()).slice(2)}`;
+}
+function dlgMail() {
+  const f = modal(`<div class="row" style="justify-content:space-between"><h3>Письмо на оплату</h3><button type="button" class="btn link" data-close aria-label="Закрыть" style="font-size:20px">×</button></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <label class="fl">Кому<input class="f" name="to" value="${esc(D.mailTo)}"></label>
+    <label class="fl">Копия<input class="f" name="cc" value="${esc(D.mailCc)}"></label></div>
+   <label class="fl">Тема<input class="f" name="subj" value="${esc(mailSubject())}"></label>
+   <label class="fl">Текст<textarea name="body" style="min-height:340px;font-size:15px">${esc(mailText())}</textarea></label>
+   <p class="mu sm" style="margin:-4px 0 0">Подпись добавит почтовая программа. Текст можно поправить перед отправкой.</p>
+   <div class="acts"><button type="button" class="btn" data-mcopy>Скопировать текст</button><button type="submit" class="btn pri">Открыть в почте</button></div>`,
+  (fd) => {
+    const q = [["cc", fd.get("cc")], ["subject", fd.get("subj")], ["body", String(fd.get("body")).replace(/\r?\n/g, "\r\n")]]
+      .filter(([, v]) => String(v || "").trim()).map(([k, v]) => k + "=" + encodeURIComponent(k === "body" ? String(v) : String(v).trim())).join("&");
+    location.href = "mailto:" + String(fd.get("to")).split(/[,;\s]+/).filter(Boolean).join(",") + "?" + q;
+    return false;
+  }, "wide");
+  f.addEventListener("click", (e) => { if (e.target.closest("[data-mcopy]")) copy(f.elements.body.value); });
+}
+
 // ---------- действия ----------
 const A = {
   sync: async (_, b) => { if (b) { b.disabled = true; b.textContent = "Синхронизирую…"; } await run(async () => { const r = await fn({ action: "sync", force: true }); toast("Готово: " + (summary(r) || "без изменений")); }); },
@@ -392,6 +442,8 @@ const A = {
   toggle: (id) => { id = Number(id); ui.open.has(id) ? ui.open.delete(id) : ui.open.add(id); render(); },
   view: (v) => { ui.view = v; render(); },
   pay: (id) => dlgPay(id ? Number(id) : null),
+  mail: () => dlgMail(),
+  saveMail: () => run(async () => { const { error } = await sb.from("settings").upsert([{ key: "mail_to", value: $("#mailto").value.trim() }, { key: "mail_cc", value: $("#mailcc").value.trim() }]); if (error) throw error; }, "Сохранено"),
   delPay: (id) => { const p = I.pay[id]; confirmDlg(`Удалить выплату ${money(p.amount)} от ${ruDate(p.paid_on)}? Она удалится целиком, со всех этапов.`, "Удалить", async () => { const { error } = await sb.from("payments").delete().eq("id", id); if (error) throw error; }); },
   addComment: (id) => { const t = $("#cm-" + id); const v = t.value.trim(); if (!v) return; run(async () => { const { error } = await sb.from("comments").insert({ stage_id: Number(id), body: v }); if (error) throw error; }); },
   delComment: (id) => confirmDlg("Удалить комментарий?", "Удалить", async () => { const { error } = await sb.from("comments").delete().eq("id", id); if (error) throw error; }),

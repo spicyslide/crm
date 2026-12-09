@@ -179,3 +179,6 @@ values ('cron_secret', to_jsonb(encode(gen_random_bytes(24), 'hex')))
 on conflict (key) do nothing;
 insert into public.settings(key, value) values ('default_rate', '1800'::jsonb) on conflict (key) do nothing;
 insert into public.settings(key, value) values ('paid_until', '"2026-12-07"'::jsonb) on conflict (key) do nothing;
+-- Письмо на оплату: адресаты (меняются в «Настройки и Toggl»)
+insert into public.settings(key, value) values ('mail_to', '"elena.spasibko@tooltech.ru"'::jsonb) on conflict (key) do nothing;
+insert into public.settings(key, value) values ('mail_cc', '"mi@tooltech.ru"'::jsonb) on conflict (key) do nothing;
