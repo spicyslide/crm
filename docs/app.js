@@ -1,7 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_KEY, OWNER } from "./config.js";
 
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return isFinite(n) ? n : 0; };
@@ -290,6 +290,15 @@ function vSettings() {
    <label class="fl">Копия<input class="f" id="mailcc" type="text" value="${esc(D.mailCc)}"></label>
    <div class="row"><button class="btn" data-act="saveMail">Сохранить</button></div>
   </section>
+  <section class="card" style="max-width:560px">
+   <form id="pwf" method="post" action="#" style="display:flex;flex-direction:column;gap:12px">
+   <h2>Пароль для входа</h2><p class="mu" style="margin:0">Задайте или смените пароль — тогда входить можно по почте и паролю, без ссылки из письма. Браузер предложит его сохранить.</p>
+   <input type="email" name="email" value="${esc(OWNER)}" autocomplete="username" readonly hidden>
+   <label class="fl">Новый пароль<input class="f" type="password" id="pw1" autocomplete="new-password" minlength="8" required></label>
+   <label class="fl">Ещё раз<input class="f" type="password" id="pw2" autocomplete="new-password" minlength="8" required></label>
+   <div class="row"><button class="btn" type="submit">Сохранить пароль</button></div>
+   </form>
+  </section>
   <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2>Журнал синхронизации</h2><button class="btn sm" data-act="sync">Синхронизировать сейчас</button></div>
    <div class="tw"><table class="log"><tbody>${D.log.map((l) => `<tr><td style="white-space:nowrap" class="mu">${ruDay(ymd(new Date(l.at)))}, ${pad(new Date(l.at).getHours())}:${pad(new Date(l.at).getMinutes())}</td><td><span class="dot ${l.ok ? "" : "bad"}"></span> ${esc(l.message)}</td><td class="mu sm">${esc(summary(l.details))}</td></tr>`).join("") || '<tr><td class="mu">Пока пусто</td></tr>'}</tbody></table></div>
   </section>`;
@@ -501,6 +510,19 @@ document.addEventListener("change", (e) => {
   if (t.id === "disc") { const v = Math.min(100, Math.max(0, num(t.value))); run(async () => { const { error } = await sb.from("projects").update({ discount_pct: v }).eq("id", Number(t.dataset.id)); if (error) throw error; }, "Скидка сохранена"); }
   if (t.id === "cnotes") run(async () => { const { error } = await sb.from("clients").update({ notes: t.value }).eq("id", Number(t.dataset.id)); if (error) throw error; }, "Заметки сохранены");
 });
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "pwf") return;
+  e.preventDefault();
+  const a = $("#pw1").value, b = $("#pw2").value;
+  if (a.length < 8) return toast("Пароль — не короче 8 символов", true);
+  if (a !== b) return toast("Пароли не совпадают", true);
+  const btn = e.target.querySelector("[type=submit]"); btn.disabled = true;
+  const { error } = await sb.auth.updateUser({ password: a });
+  btn.disabled = false;
+  if (error) return toast("Не удалось сохранить пароль: " + error.message, true);
+  $("#pw1").value = $("#pw2").value = "";
+  toast("Пароль сохранён");
+});
 document.addEventListener("input", (e) => {
   if (e.target.id !== "q") return;
   const q = e.target.value.trim().toLowerCase(), box = $("#qres");
@@ -517,15 +539,29 @@ document.addEventListener("click", (e) => { const a = e.target.closest("[data-op
 window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
 
 // ---------- вход ----------
-function vLogin(msg) {
+function vLogin(msg, err) {
+  // Настоящая форма с autocomplete=username/current-password — тогда Safari, Chrome и менеджеры паролей предлагают сохранить и подставить пароль.
   $("#app").innerHTML = `<div class="login"><a class="brand" href="#/"><img src="logo-mark.svg" alt="" width="28" height="28">Sapa</a><h1>Вход</h1>
-   <form id="lf" class="card" style="display:flex;flex-direction:column;gap:12px"><label class="fl">Почта<input class="f" type="email" name="email" value="${esc(OWNER)}" autocomplete="email"></label>
-   <button class="btn pri" type="submit">Прислать ссылку для входа</button>${msg ? `<p class="mu" style="margin:0">${esc(msg)}</p>` : ""}</form></div>`;
-  $("#lf").addEventListener("submit", async (e) => {
+   <form id="lf" class="card" method="post" action="#" style="display:flex;flex-direction:column;gap:12px">
+    <label class="fl">Почта<input class="f" type="email" name="email" id="lf-email" value="${esc(OWNER)}" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+    <label class="fl">Пароль<input class="f" type="password" name="password" id="lf-pass" autocomplete="current-password" required></label>
+    <button class="btn pri" type="submit">Войти</button>
+    ${msg ? `<p class="mu" style="margin:0${err ? ";color:var(--bad)" : ""}">${esc(msg)}</p>` : ""}
+    <button class="btn link" type="button" id="lf-link" style="align-self:flex-start;padding:0">Нет пароля? Прислать ссылку для входа на почту</button>
+   </form></div>`;
+  const f = $("#lf");
+  if (!msg) $("#lf-pass").focus();
+  f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const email = new FormData(e.target).get("email");
+    const btn = f.querySelector("[type=submit]"); btn.disabled = true; btn.textContent = "Входим…";
+    const { error } = await sb.auth.signInWithPassword({ email: $("#lf-email").value.trim(), password: $("#lf-pass").value });
+    if (error) return vLogin(/invalid/i.test(error.message) ? "Неверная почта или пароль. Если пароль ещё не задан — войдите по ссылке и задайте его в Настройках." : "Ошибка: " + error.message, true);
+    boot();
+  });
+  $("#lf-link").addEventListener("click", async () => {
+    const email = $("#lf-email").value.trim();
     const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } });
-    vLogin(error ? "Ошибка: " + error.message : "Готово — откройте письмо и перейдите по ссылке на этом устройстве.");
+    vLogin(error ? "Ошибка: " + error.message : "Готово — откройте письмо и перейдите по ссылке. Потом задайте пароль в «Настройки и Toggl».", !!error);
   });
 }
 let booting = false;
