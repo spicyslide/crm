@@ -60,6 +60,22 @@ async function load() {
   ui.loaded = true;
 }
 
+// ---------- резервная копия ----------
+// Настройки — только по списку: в таблице settings лежит и cron_secret, в файл он попадать не должен.
+const BACKUP_SETTINGS = ["default_rate", "paid_until", "mail_to", "mail_cc"];
+async function backupData() {
+  const names = ["clients", "projects", "stages", "entries", "comments", "payments", "payment_allocations"];
+  // сортировка по ключу нужна, чтобы постраничная загрузка не теряла строки
+  const rows = await Promise.all(names.map((t) => all(t, "*", [t === "entries" ? "toggl_id" : "id"])));
+  const tables = Object.fromEntries(names.map((t, i) => [t, rows[i]]));
+  // без входа база отвечает пустыми списками, а не ошибкой
+  if (!tables.projects.length) throw new Error("база вернула пустой список проектов, войдите заново");
+  const { data, error } = await sb.from("settings").select("key,value").in("key", BACKUP_SETTINGS);
+  if (error) throw error;
+  tables.settings = data;
+  return { app: "Sapa", version: 1, created_at: new Date().toISOString(), counts: Object.fromEntries(Object.entries(tables).map(([t, r]) => [t, r.length])), tables };
+}
+
 function index() {
   I = { C: {}, P: {}, S: {}, T: {}, pStages: {}, cProjects: {}, sDays: {}, pDays: {}, sComments: {}, pay: {} };
   D.clients.forEach((c) => (I.C[c.id] = c));
@@ -299,6 +315,10 @@ function vSettings() {
    <div class="row"><button class="btn" type="submit">Сохранить пароль</button></div>
    </form>
   </section>
+  <section class="card" style="display:flex;flex-direction:column;gap:12px;max-width:560px">
+   <h2>Резервная копия</h2><p class="mu" style="margin:0">Файл со всеми данными: заказчики, проекты, этапы, ставки, скидки, выплаты, комментарии, заметки и время. Храните его в надёжном месте, например на Google Диске.</p>
+   <div class="row"><button class="btn" data-act="backup">Скачать копию</button></div>
+  </section>
   <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2>Журнал синхронизации</h2><button class="btn sm" data-act="sync">Синхронизировать сейчас</button></div>
    <div class="tw"><table class="log"><tbody>${D.log.map((l) => `<tr><td style="white-space:nowrap" class="mu">${ruDay(ymd(new Date(l.at)))}, ${pad(new Date(l.at).getHours())}:${pad(new Date(l.at).getMinutes())}</td><td><span class="dot ${l.ok ? "" : "bad"}"></span> ${esc(l.message)}</td><td class="mu sm">${esc(summary(l.details))}</td></tr>`).join("") || '<tr><td class="mu">Пока пусто</td></tr>'}</tbody></table></div>
   </section>`;
@@ -463,6 +483,17 @@ const A = {
       (a.paid ? `\nВыплачено: ${money(a.paid)}\nК выплате: ${money(a.due)}` : ""));
   },
   saveRate: () => { const v = num($("#defrate").value); if (v <= 0) return toast("Введите ставку", true); run(async () => { const { error } = await sb.from("settings").upsert({ key: "default_rate", value: v }); if (error) throw error; }, "Сохранено"); },
+  backup: async () => {
+    try {
+      const data = await backupData();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const a = Object.assign(document.createElement("a"), { href: url, download: `sapa-backup-${today()}.json` });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      const n = data.counts;
+      toast(`Копия готова: проектов ${n.projects}, этапов ${n.stages}, выплат ${n.payments}, комментариев ${n.comments}`);
+    } catch (e) { toast("Копия не создана: " + (e.message || e), true); }
+  },
   logout: async () => { await sb.auth.signOut(); location.hash = ""; boot(); },
 };
 
