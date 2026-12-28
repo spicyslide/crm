@@ -182,3 +182,36 @@ insert into public.settings(key, value) values ('paid_until', '"2026-12-07"'::js
 -- Письмо на оплату: адресаты (меняются в «Настройки и Toggl»)
 insert into public.settings(key, value) values ('mail_to', '"elena.spasibko@tooltech.ru"'::jsonb) on conflict (key) do nothing;
 insert into public.settings(key, value) values ('mail_cc', '"mi@tooltech.ru"'::jsonb) on conflict (key) do nothing;
+
+-- Еженедельная резервная копия: её забирает GitHub Actions закрытого репозитория crm-backup по отдельному ключу.
+-- Ключ генерируется здесь и даёт только чтение копии. Секреты из settings в копию не попадают (список ключей ниже).
+insert into public.settings(key, value)
+values ('backup_secret', to_jsonb(encode(gen_random_bytes(24), 'hex')))
+on conflict (key) do nothing;
+
+create or replace function public.backup_export(p_key text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  secret text := (select value #>> '{}' from public.settings where key = 'backup_secret');
+  t jsonb;
+begin
+  if secret is null or p_key is null or p_key <> secret then raise exception 'нет доступа'; end if;
+  t := jsonb_build_object(
+    'clients',             (select coalesce(jsonb_agg(to_jsonb(x) order by x.id), '[]') from public.clients x),
+    'projects',            (select coalesce(jsonb_agg(to_jsonb(x) order by x.id), '[]') from public.projects x),
+    'stages',              (select coalesce(jsonb_agg(to_jsonb(x) order by x.id), '[]') from public.stages x),
+    'entries',             (select coalesce(jsonb_agg(to_jsonb(x) order by x.toggl_id), '[]') from public.entries x),
+    'comments',            (select coalesce(jsonb_agg(to_jsonb(x) order by x.id), '[]') from public.comments x),
+    'payments',            (select coalesce(jsonb_agg(to_jsonb(x) order by x.id), '[]') from public.payments x),
+    'payment_allocations', (select coalesce(jsonb_agg(to_jsonb(x) order by x.id), '[]') from public.payment_allocations x),
+    'settings',            (select coalesce(jsonb_agg(to_jsonb(x) order by x.key), '[]') from public.settings x
+                            where x.key in ('default_rate', 'paid_until', 'mail_to', 'mail_cc')));
+  return jsonb_build_object('app', 'Sapa', 'version', 1, 'created_at', now(),
+    'counts', (select jsonb_object_agg(e.key, jsonb_array_length(e.value)) from jsonb_each(t) e),
+    'tables', t);
+end $$;
+revoke execute on function public.backup_export(text) from public, authenticated;
+grant execute on function public.backup_export(text) to anon;
+
+-- Ключ для секрета BACKUP_KEY в репозитории crm-backup (виден в результате запуска)
+select value #>> '{}' as backup_key from public.settings where key = 'backup_secret';
